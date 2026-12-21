@@ -165,16 +165,18 @@ def _generate_kokoro_sync(
 
 
 async def generate_audio(
-    text: str,
-    voice: str,
-    output_path: Path,
-    engine: str = "kokoro",
-    speed: float = 1.0,
-    lang: str = "en-us",
-    fmt_key: str = "mp3-std",
-    polish: bool = False,
+    text: str, voice: str, output_path: Path, engine: str = "kokoro",
+    speed: float = 1.0, lang: str = "en-us", fmt_key: str = "mp3-std",
+    polish: bool = False, qwen_variant: str = "1.7b-4bit", instruct: str = "",
 ) -> None:
     """Dispatch synthesis to the selected TTS engine."""
+    if engine == "qwen":
+        from .qwen_engine import generate_qwen_sync
+
+        await asyncio.to_thread(
+            generate_qwen_sync, text, voice, output_path, qwen_variant, instruct, fmt_key, polish
+        )
+        return
     if engine == "kokoro":
         await asyncio.to_thread(
             _generate_kokoro_sync, text, voice, output_path, speed, lang, fmt_key, polish

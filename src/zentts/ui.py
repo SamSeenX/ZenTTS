@@ -21,19 +21,9 @@ BANNER_ART = """[bold cyan]███████╗███████╗█�
 
 def show_banner() -> None:
     """Display the ZenTTS ASCII art header banner."""
-    tagline = (
-        f"[bold white]ZenTTS[/bold white] [dim]v{__version__}[/dim]  "
-        "[dim]|  Local Kokoro-82M (default) & Online edge-tts[/dim]"
-    )
+    tagline = f"[bold white]ZenTTS[/bold white] [dim]v{__version__}[/dim]  [dim]|  Local Kokoro-82M (default) & Online edge-tts[/dim]"
     console.print()
-    console.print(
-        Panel(
-            f"{BANNER_ART}\n\n{tagline}",
-            border_style="cyan",
-            box=box.ROUNDED,
-            padding=(1, 3),
-        )
-    )
+    console.print(Panel(f"{BANNER_ART}\n\n{tagline}", border_style="cyan", box=box.ROUNDED, padding=(1, 3)))
 
 
 def _prompt_menu(title: str, options: list[tuple[str, str]], default_idx: int = 1) -> int:
@@ -56,17 +46,28 @@ def _prompt_menu(title: str, options: list[tuple[str, str]], default_idx: int = 
     return int(choice)
 
 
-def choose_engine() -> str:
-    """Prompt for TTS engine with local Kokoro-82M as default."""
-    choice = _prompt_menu(
-        "TTS Engine",
-        [
-            ("Kokoro-82M", "Local offline, low RAM, natural voice (~337 MB 1st run)"),
-            ("edge-tts", "Online Microsoft Neural, instant, zero download"),
-        ],
-        default_idx=1,
-    )
-    return "kokoro" if choice == 1 else "edge"
+def choose_engine(default_engine: str = "kokoro") -> str:
+    """Prompt for TTS engine (showing ready badges), Maintenance, or Quit."""
+    from .engines import kokoro_models_ready
+    from .qwen_engine import QWEN_VARIANTS, qwen_model_ready
+
+    default_key = {"kokoro": "1", "edge": "2", "qwen": "3"}.get(default_engine, "1")
+    d = lambda k: " [green](default)[/green]" if k == default_key else ""
+    k_tag = " [bold green]\\[ready][/bold green]" if kokoro_models_ready() else ""
+    q_tag = " [bold green]\\[ready][/bold green]" if any(qwen_model_ready(k) for k in QWEN_VARIANTS) else ""
+    table = Table(box=box.SIMPLE, show_header=False, pad_edge=False)
+    table.add_column("Key", style="bold cyan", width=4)
+    table.add_column("Label", style="bold white")
+    table.add_column("Details", style="dim")
+    table.add_row("[1]", f"Kokoro-82M{k_tag}{d('1')}", "Local offline, low RAM (~337 MB)")
+    table.add_row("[2]", f"edge-tts [bold green]\\[ready][/bold green]{d('2')}", "Online Microsoft Neural, zero download")
+    table.add_row("[3]", f"Qwen3-TTS{q_tag}{d('3')}", "Local MLX on M1, emotion (0.9-2.7 GB)")
+    table.add_row("[4]", "Maintenance", "Inspect & delete cached models or output/")
+    table.add_row(r"\[q]", "[dim]Quit[/dim]", "Exit ZenTTS")
+    console.print("\n[bold cyan]TTS Engine[/bold cyan]")
+    console.print(table)
+    choice = Prompt.ask("[bold]Select[/bold]", choices=["1", "2", "3", "4", "q", "Q"], default=default_key, show_choices=False)
+    return {"1": "kokoro", "2": "edge", "3": "qwen", "4": "maintenance", "q": "quit"}[choice.lower()]
 
 
 def confirm_kokoro_download(model_dir: str) -> bool:
@@ -96,8 +97,9 @@ def confirm_kokoro_download(model_dir: str) -> bool:
     return choice == 1
 
 
-def choose_chunk_mode() -> str:
+def choose_chunk_mode(default_mode: str = "section") -> str:
     """Prompt for text chunking mode."""
+    idx_map = {"section": 1, "sentence": 2, "full": 3}
     choice = _prompt_menu(
         "Chunking Mode",
         [
@@ -105,12 +107,12 @@ def choose_chunk_mode() -> str:
             ("Per sentence", "1 sentence per generation"),
             ("Full text", "Entire pasted text in one generation"),
         ],
-        default_idx=1,
+        default_idx=idx_map.get(default_mode, 1),
     )
     return {1: "section", 2: "sentence", 3: "full"}[choice]
 
 
-def choose_output_mode() -> str:
+def choose_output_mode(default_mode: str = "combined") -> str:
     """Prompt for combined MP3 vs separate numbered MP3 files."""
     choice = _prompt_menu(
         "Output Mode",
@@ -118,7 +120,7 @@ def choose_output_mode() -> str:
             ("Combined MP3", "Merge all generated clips into one file"),
             ("Separate MP3s", "Save numbered files in a folder"),
         ],
-        default_idx=1,
+        default_idx=2 if default_mode == "separate" else 1,
     )
     return "separate" if choice == 2 else "combined"
 

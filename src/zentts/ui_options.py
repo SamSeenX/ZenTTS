@@ -9,15 +9,16 @@ from .ui import _prompt_menu, console
 from .voices import KOKORO_VOICES, SINHALA_VOICES
 
 
-def choose_format() -> str:
+def choose_format(default_fmt: str = "mp3-std") -> str:
     """Prompt for output audio format and compression quality."""
     keys = list(AUDIO_FORMATS.keys())
     options = [(AUDIO_FORMATS[k][1], AUDIO_FORMATS[k][2]) for k in keys]
-    choice = _prompt_menu("Output Format", options, default_idx=1)
+    default_idx = keys.index(default_fmt) + 1 if default_fmt in keys else 1
+    choice = _prompt_menu("Output Format", options, default_idx=default_idx)
     return keys[choice - 1]
 
 
-def choose_polish() -> bool:
+def choose_polish(default_polish: bool = False) -> bool:
     """Prompt to enable optional broadcast dynamics compression and loudness normalization."""
     choice = _prompt_menu(
         "Voiceover Polish",
@@ -25,12 +26,12 @@ def choose_polish() -> bool:
             ("Off", "Raw engine output"),
             ("Podcast Polish", "Compression + loudness leveling (-16 LUFS)"),
         ],
-        default_idx=1,
+        default_idx=2 if default_polish else 1,
     )
     return choice == 2
 
 
-def choose_pause_ms() -> int:
+def choose_pause_ms(default_pause: int = 250) -> int:
     """Prompt for silence gap inserted between combined clips."""
     options = [
         ("250 ms", "Natural breath pause between clips"),
@@ -39,7 +40,8 @@ def choose_pause_ms() -> int:
         ("800 ms", "Slow dramatic pause"),
     ]
     values = [250, 0, 500, 800]
-    choice = _prompt_menu("Pause Between Clips", options, default_idx=1)
+    default_idx = values.index(default_pause) + 1 if default_pause in values else 1
+    choice = _prompt_menu("Pause Between Clips", options, default_idx=default_idx)
     return values[choice - 1]
 
 

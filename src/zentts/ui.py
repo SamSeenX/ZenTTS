@@ -1,4 +1,4 @@
-"""Styled Rich terminal UI and interactive prompts for SSTTS."""
+"""Styled Rich terminal UI and interactive prompts for ZenTTS."""
 
 from rich import box
 from rich.console import Console
@@ -6,22 +6,32 @@ from rich.panel import Panel
 from rich.prompt import Prompt
 from rich.table import Table
 
-from tts_voices import EDGE_VOICES, KOKORO_VOICES
+from . import __version__
+from .voices import EDGE_VOICES, KOKORO_VOICES
 
 console = Console()
 
+BANNER_ART = """[bold cyan]███████╗███████╗███╗   ██╗████████╗████████╗███████╗
+╚══███╔╝██╔════╝████╗  ██║╚══██╔══╝╚══██╔══╝██╔════╝
+  ███╔╝ █████╗  ██╔██╗ ██║   ██║      ██║   ███████╗
+ ███╔╝  ██╔══╝  ██║╚██╗██║   ██║      ██║   ╚════██║
+███████╗███████╗██║ ╚████║   ██║      ██║   ███████║
+╚══════╝╚══════╝╚═╝  ╚═══╝   ╚═╝      ╚═╝   ╚══════╝[/bold cyan]"""
+
 
 def show_banner() -> None:
-    """Display the SSTTS welcome banner."""
-    title = "[bold cyan]SSTTS[/bold cyan]  [dim]Simple Sentence Text-to-Speech[/dim]"
-    subtitle = "[dim]Local Kokoro-82M (default) & Online edge-tts[/dim]"
+    """Display the ZenTTS ASCII art header banner."""
+    tagline = (
+        f"[bold white]ZenTTS[/bold white] [dim]v{__version__}[/dim]  "
+        "[dim]|  Local Kokoro-82M (default) & Online edge-tts[/dim]"
+    )
     console.print()
     console.print(
         Panel(
-            f"{title}\n{subtitle}",
+            f"{BANNER_ART}\n\n{tagline}",
             border_style="cyan",
             box=box.ROUNDED,
-            padding=(0, 2),
+            padding=(1, 3),
         )
     )
 

@@ -1,4 +1,4 @@
-"""Automatic first-run dependency installer and system checks for SSTTS."""
+"""Automatic first-run dependency installer and system checks for ZenTTS."""
 
 import importlib.util
 import shutil

@@ -1,6 +1,7 @@
-"""TTS engine backends for SSTTS: online edge-tts and local kokoro-onnx."""
+"""TTS engine backends for ZenTTS: local kokoro-onnx and online edge-tts."""
 
 import asyncio
+import os
 import shutil
 import subprocess
 import urllib.request
@@ -8,10 +9,9 @@ import wave
 from pathlib import Path
 from typing import Any
 
-DEFAULT_EDGE_VOICE = "en-US-AriaNeural"
+DEFAULT_EDGE_VOICE = "en-US-AvaMultilingualNeural"
 DEFAULT_KOKORO_VOICE = "af_heart"
 
-KOKORO_MODEL_DIR = Path(__file__).resolve().parent / "models" / "kokoro"
 KOKORO_MODEL_URL = (
     "https://github.com/thewh1teagle/kokoro-onnx/releases/download/"
     "model-files-v1.0/kokoro-v1.0.onnx"
@@ -22,6 +22,15 @@ KOKORO_VOICES_URL = (
 )
 
 _kokoro_instance: Any = None
+
+
+def _get_kokoro_dir() -> Path:
+    """Resolve the Kokoro model directory, preferring local models/ if present."""
+    local_dir = Path.cwd() / "models" / "kokoro"
+    if (local_dir / "kokoro-v1.0.onnx").exists() and (local_dir / "voices-v1.0.bin").exists():
+        return local_dir
+    cache_home = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
+    return cache_home / "zentts" / "kokoro"
 
 
 def _download_file(url: str, dest: Path) -> None:
@@ -52,8 +61,9 @@ def _load_kokoro() -> Any:
             "Install it with: python3 -m pip install kokoro-onnx"
         ) from exc
 
-    model_path = KOKORO_MODEL_DIR / "kokoro-v1.0.onnx"
-    voices_path = KOKORO_MODEL_DIR / "voices-v1.0.bin"
+    model_dir = _get_kokoro_dir()
+    model_path = model_dir / "kokoro-v1.0.onnx"
+    voices_path = model_dir / "voices-v1.0.bin"
 
     if not model_path.exists():
         _download_file(KOKORO_MODEL_URL, model_path)
@@ -136,9 +146,7 @@ def _generate_kokoro_sync(
 ) -> None:
     """Generate an MP3 clip locally using Kokoro-82M via ONNX Runtime."""
     kokoro = _load_kokoro()
-    samples, sample_rate = kokoro.create(
-        text, voice=voice, speed=speed, lang=lang
-    )
+    samples, sample_rate = kokoro.create(text, voice=voice, speed=speed, lang=lang)
     _samples_to_mp3(samples, sample_rate, output_path)
 
 
@@ -146,7 +154,7 @@ async def generate_audio(
     text: str,
     voice: str,
     output_path: Path,
-    engine: str = "edge",
+    engine: str = "kokoro",
     speed: float = 1.0,
     lang: str = "en-us",
 ) -> None:

@@ -1,4 +1,4 @@
-"""Text parsing, chunking, and ffmpeg audio merging helpers for SSTTS."""
+"""Text parsing, chunking, and ffmpeg audio merging helpers for ZenTTS."""
 
 import os
 import re

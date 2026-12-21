@@ -12,6 +12,11 @@ ABBREVIATIONS = (
 )
 
 
+def contains_sinhala(text: str) -> bool:
+    """Return True if text contains any Sinhala Unicode characters (U+0D80-U+0DFF)."""
+    return any("\u0d80" <= ch <= "\u0dff" for ch in text)
+
+
 def split_into_lines(text: str) -> list[str]:
     """Return non-empty lines with normalized internal whitespace."""
     lines: list[str] = []

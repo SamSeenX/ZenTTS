@@ -61,12 +61,39 @@ def choose_engine() -> str:
     choice = _prompt_menu(
         "TTS Engine",
         [
-            ("Kokoro-82M", "Local offline, low RAM, natural voice"),
-            ("edge-tts", "Online Microsoft Neural, zero local RAM"),
+            ("Kokoro-82M", "Local offline, low RAM, natural voice (~337 MB 1st run)"),
+            ("edge-tts", "Online Microsoft Neural, instant, zero download"),
         ],
         default_idx=1,
     )
     return "kokoro" if choice == 1 else "edge"
+
+
+def confirm_kokoro_download(model_dir: str) -> bool:
+    """Show a first-run onboarding guide before downloading Kokoro model files."""
+    console.print()
+    console.print(
+        Panel(
+            "Kokoro-82M needs a [bold]one-time download (~337 MB)[/bold] for offline audio:\n"
+            f"  [dim]•[/dim] kokoro-v1.0.onnx & voices-v1.0.bin\n"
+            f"  [dim]•[/dim] Saved to: [cyan]{model_dir}[/cyan]\n\n"
+            "[dim]Prefer to skip the download and keep things minimal?\n"
+            "Pick option 2 to switch to online edge-tts (instant, zero disk space).[/dim]",
+            title="[bold yellow]First-Time Model Setup[/bold yellow]",
+            border_style="yellow",
+            box=box.ROUNDED,
+            padding=(0, 2),
+        )
+    )
+    choice = _prompt_menu(
+        "How would you like to proceed?",
+        [
+            ("Download Kokoro-82M", "Recommended, offline & more natural voices"),
+            ("Use edge-tts instead", "Minimal setup, instant start, requires internet"),
+        ],
+        default_idx=1,
+    )
+    return choice == 1
 
 
 def choose_chunk_mode() -> str:
@@ -113,31 +140,29 @@ def choose_voice(engine: str) -> str:
     for idx, (voice_id, profile, style) in enumerate(voices, start=1):
         label = f"{voice_id} [green]*[/green]" if idx == 1 else voice_id
         table.add_row(str(idx), label, profile, style)
+    if engine == "kokoro":
+        table.add_row("b", "[italic]Blend[/italic]", "Custom", "Mix two Kokoro voices")
     table.add_row("0", "[italic]Custom[/italic]", "Any", "Enter a custom voice ID")
 
     console.print()
     console.print(table)
     valid = [str(i) for i in range(0, len(voices) + 1)]
+    if engine == "kokoro":
+        valid += ["b", "B"]
     raw = Prompt.ask(
         "[bold]Select voice[/bold] [dim](* default)[/dim]",
         choices=valid,
         default="1",
         show_choices=False,
     )
+    if raw.lower() == "b" and engine == "kokoro":
+        from .ui_options import choose_kokoro_blend
+
+        return choose_kokoro_blend()
     if raw == "0":
         custom = Prompt.ask("[bold]Custom voice name[/bold]").strip()
         return custom or voices[0][0]
     return voices[int(raw) - 1][0]
-
-
-def choose_speed(default_speed: float = 1.0) -> float:
-    """Prompt for Kokoro speech speed."""
-    raw = Prompt.ask("\n[bold cyan]Speed[/bold cyan]", default=str(default_speed)).strip()
-    try:
-        return float(raw)
-    except ValueError:
-        console.print(f"[yellow]Invalid speed '{raw}', using {default_speed}.[/yellow]")
-        return default_speed
 
 
 def read_multiline_input(end_marker: str = "END") -> str:

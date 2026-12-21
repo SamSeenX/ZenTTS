@@ -2,10 +2,7 @@
 
 import asyncio
 import os
-import shutil
-import subprocess
 import urllib.request
-import wave
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +21,7 @@ KOKORO_VOICES_URL = (
 _kokoro_instance: Any = None
 
 
-def _get_kokoro_dir() -> Path:
+def get_kokoro_dir() -> Path:
     """Resolve the Kokoro model directory, preferring local models/ if present."""
     local_dir = Path.cwd() / "models" / "kokoro"
     if (local_dir / "kokoro-v1.0.onnx").exists() and (local_dir / "voices-v1.0.bin").exists():
@@ -33,13 +30,43 @@ def _get_kokoro_dir() -> Path:
     return cache_home / "zentts" / "kokoro"
 
 
+def kokoro_models_ready() -> bool:
+    """Return True if both Kokoro model files are already downloaded."""
+    model_dir = get_kokoro_dir()
+    return (model_dir / "kokoro-v1.0.onnx").exists() and (model_dir / "voices-v1.0.bin").exists()
+
+
 def _download_file(url: str, dest: Path) -> None:
-    """Download a model asset to a temp file and move it into place."""
+    """Download a model asset with a Rich progress bar and atomic rename."""
+    from rich.progress import (
+        BarColumn,
+        DownloadColumn,
+        Progress,
+        TextColumn,
+        TimeRemainingColumn,
+        TransferSpeedColumn,
+    )
+
+    from .ui import console
+
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp_dest = dest.with_suffix(dest.suffix + ".part")
-    print(f"Downloading {dest.name} (one-time setup)...")
     try:
-        urllib.request.urlretrieve(url, tmp_dest)
+        with Progress(
+            TextColumn("[bold cyan]{task.description}[/bold cyan]"),
+            BarColumn(bar_width=24, complete_style="cyan", finished_style="green"),
+            DownloadColumn(),
+            TransferSpeedColumn(),
+            TimeRemainingColumn(),
+            console=console,
+        ) as progress:
+            task = progress.add_task(dest.name, total=None)
+
+            def _report(blocks: int, block_size: int, total_size: int) -> None:
+                if total_size > 0:
+                    progress.update(task, total=total_size, completed=min(blocks * block_size, total_size))
+
+            urllib.request.urlretrieve(url, tmp_dest, reporthook=_report)
         tmp_dest.replace(dest)
     except Exception:
         if tmp_dest.exists():
@@ -61,7 +88,7 @@ def _load_kokoro() -> Any:
             "Install it with: python3 -m pip install kokoro-onnx"
         ) from exc
 
-    model_dir = _get_kokoro_dir()
+    model_dir = get_kokoro_dir()
     model_path = model_dir / "kokoro-v1.0.onnx"
     voices_path = model_dir / "voices-v1.0.bin"
 
@@ -75,45 +102,23 @@ def _load_kokoro() -> Any:
     return _kokoro_instance
 
 
-def _samples_to_mp3(samples: Any, sample_rate: int, output_path: Path) -> None:
-    """Write float32 numpy samples to a temporary WAV and convert to MP3 with ffmpeg."""
-    ffmpeg = shutil.which("ffmpeg")
-    if not ffmpeg:
-        raise RuntimeError(
-            "ffmpeg is required to save MP3 files. Install it with: brew install ffmpeg"
-        )
-
-    import numpy as np
-
-    clipped = np.clip(samples, -1.0, 1.0)
-    pcm16 = (clipped * 32767.0).astype(np.int16)
-    wav_path = output_path.with_suffix(".wav")
-    try:
-        with wave.open(str(wav_path), "wb") as wav_file:
-            wav_file.setnchannels(1)
-            wav_file.setsampwidth(2)
-            wav_file.setframerate(int(sample_rate))
-            wav_file.writeframes(pcm16.tobytes())
-
-        cmd = [
-            ffmpeg,
-            "-y",
-            "-loglevel",
-            "error",
-            "-i",
-            str(wav_path),
-            "-codec:a",
-            "libmp3lame",
-            "-q:a",
-            "2",
-            str(output_path),
-        ]
-        result = subprocess.run(cmd, capture_output=True, text=True)
-        if result.returncode != 0:
-            raise RuntimeError(f"ffmpeg failed: {result.stderr.strip()}")
-    finally:
-        if wav_path.exists():
-            wav_path.unlink()
+def _resolve_kokoro_voice(kokoro: Any, voice_spec: str) -> Any:
+    """Resolve a single voice name or a 'voiceA:0.7+voiceB:0.3' blend spec."""
+    if "+" not in voice_spec:
+        return voice_spec
+    parts = [p.strip() for p in voice_spec.split("+") if p.strip()]
+    blended = None
+    total_weight = 0.0
+    for part in parts:
+        if ":" in part:
+            name, weight_str = part.split(":", 1)
+            weight = float(weight_str)
+        else:
+            name, weight = part, 1.0
+        style = kokoro.get_voice_style(name.strip())
+        blended = style * weight if blended is None else blended + style * weight
+        total_weight += weight
+    return blended / total_weight if total_weight > 0 else voice_spec
 
 
 async def _generate_edge(
@@ -142,12 +147,21 @@ async def _generate_edge(
 
 
 def _generate_kokoro_sync(
-    text: str, voice: str, output_path: Path, speed: float, lang: str
+    text: str,
+    voice: str,
+    output_path: Path,
+    speed: float,
+    lang: str,
+    fmt_key: str,
+    polish: bool,
 ) -> None:
-    """Generate an MP3 clip locally using Kokoro-82M via ONNX Runtime."""
+    """Generate an audio clip locally using Kokoro-82M via ONNX Runtime."""
+    from .audio import samples_to_output
+
     kokoro = _load_kokoro()
-    samples, sample_rate = kokoro.create(text, voice=voice, speed=speed, lang=lang)
-    _samples_to_mp3(samples, sample_rate, output_path)
+    resolved_voice = _resolve_kokoro_voice(kokoro, voice)
+    samples, sample_rate = kokoro.create(text, voice=resolved_voice, speed=speed, lang=lang)
+    samples_to_output(samples, sample_rate, output_path, fmt_key, polish)
 
 
 async def generate_audio(
@@ -157,11 +171,24 @@ async def generate_audio(
     engine: str = "kokoro",
     speed: float = 1.0,
     lang: str = "en-us",
+    fmt_key: str = "mp3-std",
+    polish: bool = False,
 ) -> None:
     """Dispatch synthesis to the selected TTS engine."""
     if engine == "kokoro":
         await asyncio.to_thread(
-            _generate_kokoro_sync, text, voice, output_path, speed, lang
+            _generate_kokoro_sync, text, voice, output_path, speed, lang, fmt_key, polish
         )
         return
-    await _generate_edge(text, voice, output_path)
+    from .audio import encode_audio
+
+    if fmt_key == "mp3-std" and not polish:
+        await _generate_edge(text, voice, output_path)
+        return
+    tmp_mp3 = output_path.with_suffix(".edge.mp3")
+    try:
+        await _generate_edge(text, voice, tmp_mp3)
+        encode_audio(tmp_mp3, output_path, fmt_key, polish=polish)
+    finally:
+        if tmp_mp3.exists():
+            tmp_mp3.unlink()

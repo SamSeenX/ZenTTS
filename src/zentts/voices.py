@@ -22,3 +22,8 @@ EDGE_VOICES: list[tuple[str, str, str]] = [
     ("en-GB-SoniaNeural", "Female, UK", "Clear, polite, classic British"),
     ("en-GB-RyanNeural", "Male, UK", "Articulate, upbeat, British"),
 ]
+
+SINHALA_VOICES: list[tuple[str, str, str]] = [
+    ("si-LK-ThiliniNeural", "Female, LK", "Clear, natural Sri Lankan Sinhala"),
+    ("si-LK-SameeraNeural", "Male, LK", "Steady, warm Sri Lankan Sinhala"),
+]

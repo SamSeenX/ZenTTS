@@ -1,0 +1,158 @@
+"""Styled Rich terminal UI and interactive prompts for SSTTS."""
+
+from rich import box
+from rich.console import Console
+from rich.panel import Panel
+from rich.prompt import Prompt
+from rich.table import Table
+
+from tts_voices import EDGE_VOICES, KOKORO_VOICES
+
+console = Console()
+
+
+def show_banner() -> None:
+    """Display the SSTTS welcome banner."""
+    title = "[bold cyan]SSTTS[/bold cyan]  [dim]Simple Sentence Text-to-Speech[/dim]"
+    subtitle = "[dim]Local Kokoro-82M (default) & Online edge-tts[/dim]"
+    console.print()
+    console.print(
+        Panel(
+            f"{title}\n{subtitle}",
+            border_style="cyan",
+            box=box.ROUNDED,
+            padding=(0, 2),
+        )
+    )
+
+
+def _prompt_menu(title: str, options: list[tuple[str, str]], default_idx: int = 1) -> int:
+    """Render a compact colored option menu and return the 1-based choice."""
+    table = Table(box=box.SIMPLE, show_header=False, pad_edge=False)
+    table.add_column("Key", style="bold cyan", width=4)
+    table.add_column("Label", style="bold white")
+    table.add_column("Details", style="dim")
+
+    for idx, (label, detail) in enumerate(options, start=1):
+        badge = " [green](default)[/green]" if idx == default_idx else ""
+        table.add_row(f"[{idx}]", f"{label}{badge}", detail)
+
+    console.print(f"\n[bold cyan]{title}[/bold cyan]")
+    console.print(table)
+    valid = [str(i) for i in range(1, len(options) + 1)]
+    choice = Prompt.ask(
+        "[bold]Select[/bold]", choices=valid, default=str(default_idx), show_choices=False
+    )
+    return int(choice)
+
+
+def choose_engine() -> str:
+    """Prompt for TTS engine with local Kokoro-82M as default."""
+    choice = _prompt_menu(
+        "TTS Engine",
+        [
+            ("Kokoro-82M", "Local offline, low RAM, natural voice"),
+            ("edge-tts", "Online Microsoft Neural, zero local RAM"),
+        ],
+        default_idx=1,
+    )
+    return "kokoro" if choice == 1 else "edge"
+
+
+def choose_chunk_mode() -> str:
+    """Prompt for text chunking mode."""
+    choice = _prompt_menu(
+        "Chunking Mode",
+        [
+            ("Sections", "~4 sentences each, natural flow"),
+            ("Per sentence", "1 sentence per generation"),
+            ("Full text", "Entire pasted text in one generation"),
+        ],
+        default_idx=1,
+    )
+    return {1: "section", 2: "sentence", 3: "full"}[choice]
+
+
+def choose_output_mode() -> str:
+    """Prompt for combined MP3 vs separate numbered MP3 files."""
+    choice = _prompt_menu(
+        "Output Mode",
+        [
+            ("Combined MP3", "Merge all generated clips into one file"),
+            ("Separate MP3s", "Save numbered files in a folder"),
+        ],
+        default_idx=1,
+    )
+    return "separate" if choice == 2 else "combined"
+
+
+def choose_voice(engine: str) -> str:
+    """Render a styled voice table and return the selected voice ID."""
+    voices = KOKORO_VOICES if engine == "kokoro" else EDGE_VOICES
+    table = Table(
+        title=f"[bold cyan]{engine.upper()} Voices[/bold cyan]",
+        box=box.ROUNDED,
+        border_style="bright_black",
+        header_style="bold cyan",
+    )
+    table.add_column("#", style="bold cyan", justify="right", width=3)
+    table.add_column("Voice ID", style="bold white")
+    table.add_column("Profile", style="magenta")
+    table.add_column("Style", style="dim")
+
+    for idx, (voice_id, profile, style) in enumerate(voices, start=1):
+        label = f"{voice_id} [green]*[/green]" if idx == 1 else voice_id
+        table.add_row(str(idx), label, profile, style)
+    table.add_row("0", "[italic]Custom[/italic]", "Any", "Enter a custom voice ID")
+
+    console.print()
+    console.print(table)
+    valid = [str(i) for i in range(0, len(voices) + 1)]
+    raw = Prompt.ask(
+        "[bold]Select voice[/bold] [dim](* default)[/dim]",
+        choices=valid,
+        default="1",
+        show_choices=False,
+    )
+    if raw == "0":
+        custom = Prompt.ask("[bold]Custom voice name[/bold]").strip()
+        return custom or voices[0][0]
+    return voices[int(raw) - 1][0]
+
+
+def choose_speed(default_speed: float = 1.0) -> float:
+    """Prompt for Kokoro speech speed."""
+    raw = Prompt.ask("\n[bold cyan]Speed[/bold cyan]", default=str(default_speed)).strip()
+    try:
+        return float(raw)
+    except ValueError:
+        console.print(f"[yellow]Invalid speed '{raw}', using {default_speed}.[/yellow]")
+        return default_speed
+
+
+def read_multiline_input(end_marker: str = "END") -> str:
+    """Capture single-line or multiline pasted text until the end marker or EOF."""
+    console.print()
+    console.print(
+        Panel(
+            f"Paste or type your text below.\n"
+            f"Type [bold cyan]{end_marker}[/bold cyan] on a new line and press Enter "
+            f"(or press [bold cyan]Ctrl+D[/bold cyan]) to start generating.",
+            title="[bold cyan]Input Text[/bold cyan]",
+            border_style="bright_black",
+            box=box.ROUNDED,
+            padding=(0, 2),
+        )
+    )
+
+    lines: list[str] = []
+    while True:
+        try:
+            line = input()
+        except EOFError:
+            break
+        if line.strip().upper() == end_marker.upper():
+            break
+        lines.append(line)
+
+    return "\n".join(lines).strip()

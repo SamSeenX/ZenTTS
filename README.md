@@ -4,7 +4,7 @@
 
 ### Studio-quality voiceovers straight from your terminal.
 
-Paste your script. Pick a voice. Get natural, ready-to-use MP3 audio in seconds.  
+Paste your script. Pick a voice and mood. Export crisp MP3 or lossless WAV audio in seconds.  
 Private by default. Runs offline on Apple Silicon. Zero subscriptions.
 
 ```bash
@@ -17,16 +17,16 @@ brew install SamSeenX/apps/zentts
 
 ## Why ZenTTS?
 
-Turning scripts into natural speech should not require clunky web apps, monthly credits, or juggling browser tabs. **ZenTTS** brings calm, fast voice generation right into your terminal with a clean guided menu and zero guesswork.
+Turning scripts into natural speech should not require clunky web apps, monthly credits, or juggling browser tabs. **ZenTTS** gives you a calm, colorful terminal studio with guided choices, smart defaults, and full control over how your audio sounds.
 
 | | What You Get |
 |---|---|
-| **Offline & Private** | Powered by local **Kokoro-82M** by default. Your scripts stay on your Mac with no API keys or usage limits. |
-| **Natural Flow** | Smart section chunking keeps pacing smooth and human, or switch to per-sentence and full-script generation anytime. |
-| **Curated Voices** | Handpicked male and female US/UK voices ordered side by side with clear style descriptions so you find the right narrator fast. |
-| **Flexible Output** | Export one seamless MP3 for publishing, or sequence-numbered clips (`001_...`, `002_...`) ready for video editors. |
-| **Built for Speed** | Lightweight on Apple Silicon Macs with live progress, ETA, and clip sizes right in view. |
-| **Cloud Backup Ready** | Switch to online **edge-tts** whenever you want extra neural voices with zero local compute. |
+| **Three Powerful Engines** | Start offline with lightweight **Kokoro-82M**, switch to **Qwen3-TTS** on Apple Silicon for expressive emotion control, or use online **edge-tts** with zero download. |
+| **Emotion & Voice Blending** | Direct **Qwen3-TTS** with mood presets or custom style prompts, or blend two **Kokoro** voices into your own signature narrator. |
+| **Studio Audio Polish** | Export lossless **WAV**, **MP3 High (320k)**, **Standard**, or **Compact**, with optional **Podcast Polish** loudness leveling and natural breath pauses between clips. |
+| **Automatic Sinhala Support** | Paste Sinhala text and ZenTTS automatically switches to natural Sri Lankan voices (`Thilini` & `Sameera`) with no manual setup. |
+| **Smart & Self-Contained** | Shows `[ready]` badges for downloaded models, warns before first-time downloads, checks free disk space, and lets you save your favorite settings as defaults. |
+| **Built-In Storage Cleanup** | Reclaim disk space anytime right inside the **Maintenance** menu, and re-download any removed model on demand. |
 
 ---
 
@@ -45,6 +45,12 @@ Or in one line:
 brew install SamSeenX/apps/zentts
 ```
 
+Already installed? Upgrade to the latest release:
+
+```bash
+brew update && brew upgrade zentts
+```
+
 ### Run It
 
 ```bash
@@ -53,15 +59,15 @@ zentts
 
 *(You can also type `tts` as a quick shortcut.)*
 
-Just follow the guided prompts to choose your voice, pacing, and output style. Paste single-line or multiline text, type `END` on a new line, and watch your audio finish.
+Follow the guided menu to pick your engine, pacing, format, and voice. Paste single-line or multiline text, type `END` on a new line, and watch live progress, clip sizes, and ETA. At the end, choose whether to save your setup for next time.
 
 ---
 
 ## Pick Your Sound
 
-- **Local Favorites:** Warm US and classic UK narrators ready to work offline right after your first run.
-- **Online Extras:** Expressive multilingual storytelling and documentary voices when you want even more variety.
-- **Custom Control:** Fine-tune speech speed or enter any custom voice name whenever you need a specific tone.
+- **Local Favorites (Kokoro-82M):** Alternating male and female US/UK narrators ready offline, plus custom voice blending.
+- **Expressive AI (Qwen3-TTS):** Choose from four Apple Silicon MLX sizes (`0.6B` to `1.7B`) with presets like *Warm & Friendly*, *Calm & Soothing*, *Serious & Dramatic*, or your own direction.
+- **Instant Cloud & Sinhala (edge-tts):** Zero-download neural voices including English and native Sri Lankan Sinhala.
 
 ---
 

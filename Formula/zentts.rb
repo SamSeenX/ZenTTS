@@ -2,7 +2,7 @@ class Zentts < Formula
   desc "Interactive CLI text-to-speech with local Kokoro-82M and online edge-tts"
   homepage "https://github.com/SamSeenX/ZenTTS"
   url "https://github.com/SamSeenX/ZenTTS/archive/refs/tags/v1.1.0.tar.gz"
-  sha256 "REPLACE_WITH_SHA256_AFTER_PUSHING_TAG"
+  sha256 "ab52507913e5d5e265ca5b023ac17faca34f06f9cde9e9b0a647201a5e3b6711"
   license "MIT"
 
   depends_on "ffmpeg"
